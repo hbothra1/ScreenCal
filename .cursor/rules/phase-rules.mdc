@@ -1,0 +1,71 @@
+---
+purpose: enforce incremental, test‑first development. Cursor must only touch the files you allow for the current phase and stop after writing code.
+alwaysApply: true
+---
+
+
+Phase gating: I will declare a phase at the top of my prompt (PHASE N: <title>). Only work on that phase.
+
+phase sequence
+
+    Phase 0 — Tooling: Makefile, .vscode/tasks.json, Logging.swift
+
+    Tests: none; just ensure make build works and logs print to terminal.
+
+    Phase 1 — Permissions & Capture: Permissions.swift, FrontmostCapture.swift, ScreenCalApp.swift, AppDelegate.swift,                 
+    StatusBarController.swift
+
+    Tests: capture returns context or logs a clear error; permission path logs permission_denied once.
+
+    Phase 2 — Router (WhatsApp only): Detectors/WhatsAppDetector.swift, ScreenCalProcessor.swift (wire logging)
+
+    Tests: desktop WhatsApp ↔ .whatsapp; Safari tab titled “WhatsApp” ↔ .whatsapp; Finder/Terminal ↔ .unknown.
+
+    Phase 3 — ICS: ICS/ICSGenerator.swift, tests for normalization & UTC formatting
+
+    Tests: normalize adds +60m; ICS has UTC DTSTART/DTEND and escaped commas/semicolons/newlines; file path is in Downloads.
+
+    Phase 4 — Notifications: Notifications/*
+
+    Tests: banner delegate allows presentation; toast mirrors a log line.
+
+    Phase 5 — Hotkey & Pipeline tests: GlobalHotKey.swift, E2E with stub model
+
+    Tests: ⌥⇧Space triggers pipeline; success path writes .ics and logs key values.
+
+
+Scope control: Only create/modify files explicitly listed as Allowed files for the active phase. Do not refactor or “fix” other areas.
+
+Stop rule: After finishing the phase, STOP. Do not run/build/test or continue to later phases. Output a short summary of changes.
+
+Logging: Follow debug.rules.md for readable terminal logs.
+
+Architecture: Follow architecture.rules.md. Do not introduce OCR or bypass ImageLLMClient.
+
+Per‑phase template (I will paste this with each phase)
+
+    PHASE <N>: <title>
+    Scope:
+    - <bullet list of tasks for this phase only>
+
+
+    Allowed files to create/modify:
+    - <explicit paths>
+
+
+    Forbidden changes:
+    - Any file not listed above
+    - Any phase beyond <N>
+    - No large refactors or renames
+
+
+    Deliverables:
+    - Code compiles
+    - Logging per debug.rules.md (add section headers + kv lines)
+    - Unit tests for this phase only (if specified)
+
+
+    When done:
+    - STOP. Do not run or proceed.
+    - Output a brief summary: files changed + key functions added.
+

@@ -1,0 +1,66 @@
+---
+description: Defines the architecture of the system to maintain ease of debugging
+globs:
+alwaysApply: true
+---
+Guardrails
+
+    No OCR: do not add Vision OCR or text extraction; the only extraction source is the Image LLM.
+
+    LLM boundary: all model calls go through ImageLLMClient. New providers must implement that protocol; do not call HTTP in app code 
+     directly.
+
+    Feature flags: default to StubImageLLMClient. Real provider selection must be explicit (env variable or build flag).
+
+    Routing scope: only WhatsApp is actionable. iMessage/Messenger/Email remain in stub detectors with clear TODO blocks and //     
+     Cursor‑LLM: expand here comments.
+
+    Frontmost only: capture is frontmost window only. No full‑screen capture fallbacks. If capture fails, bail early.
+
+    ICS stability: always emit UTC DTSTART/DTEND and RFC5545‑escaped text. Schema changes must maintain backward compatibility.
+
+    Permissions: one‑shot Screen Recording prompt; never loop or spam. If not granted, exit the action and log/notify.
+
+    Testing discipline: keep unit tests focused on:
+
+        routing → .whatsapp
+
+        normalization of ISO → Date
+
+        ICS formatting/escaping
+
+        stub model behavior
+
+        Cost control: model prompts must be short, single‑shot, and demand compact JSON only; if unsure, the model should return no event.
+
+    Architecture (High Level)
+
+    App (menu bar/Hotkey)
+        └─ Statusbarcontroller
+        └─ ScreenCalProcessor
+                Permissions.ensureScreenRecording()
+                FrontmostCapture.capture() -> (NSImage, Context{bundleId, windowTitle})
+                AppRouter.detect(Context) -> AppKind
+        ├─          if AppKind == .whatsapp:
+        │               ImageLLMClient.extractEvent(image, context) -> VisionEvent?
+        │                   normalize(VisionEvent) -> NormalizedEvent
+                │ ICSGenerator.save(NormalizedEvent) -> URL
+        │       Notifications.toast("ICS saved …")
+        └─      else: Notifications.toast("Nothing detected …")
+
+    Key modules
+
+        Permissions: CGPreflight/CGRequest for Screen Recording (once).
+
+        FrontmostCapture: capture active app window → NSImage + context (app name, bundle id, window title).
+
+        AppRouter: WhatsApp detection (bundle id contains "whatsapp" OR title contains "WhatsApp"). Others = stubs.
+
+        ImageLLMClient: protocol; StubImageLLMClient (offline), OpenAIImageLLMClient .
+
+        ICSGenerator: RFC5545 .ics builder (UTC times, escaping).
+
+        Notifications: UNUserNotificationCenter (banner + sound).
+
+        Tests: XCTest for normalization, routing, and stub output.
+
